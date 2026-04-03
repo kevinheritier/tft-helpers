@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tft}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tft_password}
+      POSTGRES_DB: ${POSTGRES_DB:-tft_helpers}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tft -d tft_helpers"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build: ./backend
+    environment:
+      RIOT_API_KEY: ${RIOT_API_KEY}
+      DATABASE_URL: postgresql+asyncpg://tft:tft_password@db:5432/tft_helpers
+      CRAWL_REGION: ${CRAWL_REGION:-europe}
+      CRAWL_PLATFORM: ${CRAWL_PLATFORM:-euw1}
+      CRAWL_INTERVAL_HOURS: ${CRAWL_INTERVAL_HOURS:-3}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
